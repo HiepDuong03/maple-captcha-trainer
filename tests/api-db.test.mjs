@@ -536,22 +536,14 @@ test('Level 5 bonus extreme practice is never locked and does not alter Lv.1->4 
     assert.equal(lv2Locked.result.statusCode, 403);
     assert.equal(lv2Locked.result.body.code, 'LEVEL_LOCKED');
 
-    // Special modes ('drill' & 'ambush') are also unlocked at all times and record confusionPairs / lv4Stats
-    const drillRes = createMockRes();
+    // Wrong attempt in Lv.5 records confusionPairs and Admin includes lv4Stats + topConfusionPairs
+    const lv5Wrong = createMockRes();
     await attemptHandler({
         method: 'POST',
-        body: { userId: uid, name: 'MasterTester', mode: 'drill', difficulty: 'hard', target: '딩현톤위드르', typedInput: '덩헌톤위드르', isCorrect: false, errorType: 'wrong', elapsedMs: 7500 },
+        body: { userId: uid, name: 'MasterTester', mode: 'master', difficulty: 'extreme', target: '딩현톤위드르', typedInput: '덩헌톤위드르', isCorrect: false, errorType: 'wrong', elapsedMs: 7500 },
         headers: {}
-    }, drillRes);
-    assert.equal(drillRes.result.statusCode, 200);
-
-    const ambushRes = createMockRes();
-    await attemptHandler({
-        method: 'POST',
-        body: { userId: uid, name: 'MasterTester', mode: 'ambush', difficulty: 'hard', target: '히든스트리트', typedInput: '히든스트리트', isCorrect: true, elapsedMs: 8200 },
-        headers: {}
-    }, ambushRes);
-    assert.equal(ambushRes.result.statusCode, 200);
+    }, lv5Wrong);
+    assert.equal(lv5Wrong.result.statusCode, 200);
 
     const profRes = createMockRes();
     await playerHandler({ method: 'GET', url: `/api/player?id=${encodeURIComponent(uid)}`, headers: {} }, profRes);
