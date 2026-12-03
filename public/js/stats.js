@@ -2,6 +2,7 @@
  * Module tính toán KPI, độ chính xác (Accuracy), Weakness Tracker, chấm điểm Thi Test & xuất CSV.
  * Pure functions để dễ kiểm thử bằng `node --test`.
  */
+import { assessInGameReadiness } from './drills.js';
 
 export function getTodayKey(date = new Date()) {
     const y = date.getFullYear();
@@ -152,11 +153,36 @@ export function classifyMemberAndRecommend(member, thresholds = { minSolved: 10,
     const weakList = (member?.topWeakChars || []).map((w) => (typeof w === 'string' ? w : w.char)).filter(Boolean).slice(0, 3);
     const weakSuffix = weakList.length > 0 ? ` • Chữ hay sai: ${weakList.join(', ')}` : '';
 
-    // Chế độ đánh giá theo Level (Lv.1 -> Lv.4 -> Hoàn thành)
+    // Chế độ đánh giá theo Level (Lv.1 -> Lv.4 -> Đánh giá sẵn sàng In-Game thật)
     if (completed) {
+        const readiness = assessInGameReadiness({
+            completed: true,
+            lv4Stats: member?.lv4Stats || null,
+            recentTestPassCount: Number(member?.recentTestPassCount || 0),
+            recentTestTotal: Number(member?.recentTestTotal || 0)
+        });
+        const pairList = (member?.topConfusionPairs || [])
+            .map((p) => `${p.expected}→${p.actual}`)
+            .slice(0, 2);
+        const pairSuffix = pairList.length > 0 ? ` • Hay nhầm: ${pairList.join(', ')}` : '';
+
+        if (readiness.status === 'false_pass') {
+            return {
+                tier: 'urgent',
+                badge: readiness.label,
+                advice: `Từng pass Test 1 lần nhưng phong độ Lv.4 gần đây mới đạt ${readiness.lv4Acc}% (${readiness.lv4AvgSec.toFixed(1)}s) — cho luyện Trị Điểm Yếu + Săn Boss Bất Ngờ${pairSuffix}${weakSuffix}`
+            };
+        }
+        if (readiness.status === 'almost_ready') {
+            return {
+                tier: 'improve',
+                badge: readiness.label,
+                advice: `Gần đạt chuẩn In-Game — cần đẩy Lv.4 lên >=90% & <=10.5s/mã + bật Mù/IME thật${pairSuffix}${weakSuffix}`
+            };
+        }
         return {
             tier: 'pass',
-            badge: '🏆 Hoàn thành (Lv.4)',
+            badge: readiness.label === '🟢 Đạt chuẩn Lv.4' ? '🏆 Hoàn thành (Lv.4)' : readiness.label,
             advice: weakList.length > 0
                 ? `Đã vượt qua Thi Test — đạt chuẩn cày game${weakSuffix}`
                 : 'Đã vượt qua Thi Test — đạt chuẩn cày game!'

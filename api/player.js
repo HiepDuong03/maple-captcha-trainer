@@ -7,7 +7,7 @@ import { sendJson, readJsonBody, getQueryParams } from '../lib/http.js';
 
 async function loadPlayerProfile(db, playerRow, levelConfig) {
     const today = getDayKey();
-    const [aggRes, todayRes, weakRes, levelInfo] = await Promise.all([
+    const [aggRes, todayRes, weakRes, pairsRes, levelInfo] = await Promise.all([
         db.execute({
             sql: `SELECT
                     SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) AS solved_cnt,
@@ -33,6 +33,15 @@ async function loadPlayerProfile(db, playerRow, levelConfig) {
                   LIMIT 10`,
             args: [playerRow.id]
         }),
+        db.execute({
+            sql: `SELECT expected_char, actual_char, COUNT(*) AS cnt
+                  FROM char_mistakes
+                  WHERE player_id = ? AND actual_char != ''
+                  GROUP BY expected_char, actual_char
+                  ORDER BY cnt DESC
+                  LIMIT 10`,
+            args: [playerRow.id]
+        }),
         computePlayerLevelProgress(db, playerRow.id, levelConfig, {
             persistedLevel: Number(playerRow.current_level || 1)
         })
@@ -52,6 +61,11 @@ async function loadPlayerProfile(db, playerRow, levelConfig) {
         const cnt = Number(row.cnt || 0);
         weakChars[String(row.expected_char)] = { wrong: cnt, total: cnt, totalMs: cnt * 2500 };
     }
+    const confusionPairs = pairsRes.rows.map((row) => ({
+        expected: String(row.expected_char),
+        actual: String(row.actual_char),
+        count: Number(row.cnt || 0)
+    }));
 
     const currentLevel = Math.max(Number(playerRow.current_level || 1), levelInfo.computedLevel);
     const completed = levelInfo.completed || Number(playerRow.completed_at || 0) > 0;
@@ -76,7 +90,8 @@ async function loadPlayerProfile(db, playerRow, levelConfig) {
         lastLength: Number(playerRow.last_length || 1),
         lastActiveAt: Number(playerRow.last_active_at || 0),
         todaySolved: Number(todayRes.rows[0]?.cnt || 0),
-        weakChars
+        weakChars,
+        confusionPairs
     };
 }
 

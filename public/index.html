@@ -113,6 +113,29 @@
                     🔥 Lv.5+
                 </button>
             </div>
+
+            <!-- Thanh chế độ luyện thực chiến mở khóa sẵn cho toàn team -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5 border-t border-slate-800/70">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Thực chiến (Miễn khóa):</span>
+                    <button onclick="App.setMode('drill')" id="btn-mode-drill" class="px-2.5 py-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-bold text-cyan-300 transition-all">
+                        🎯 Trị Điểm Yếu
+                    </button>
+                    <button onclick="App.setMode('ambush')" id="btn-mode-ambush" class="px-2.5 py-1 rounded-lg border border-fuchsia-500/35 bg-fuchsia-500/10 hover:bg-fuchsia-500/20 text-[11px] font-bold text-fuchsia-300 transition-all">
+                        🚨 Săn Boss (Bất Ngờ)
+                    </button>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap text-[11px]">
+                    <label title="Ẩn hoàn toàn bàn phím ảo bên dưới giống trong game thật" class="inline-flex items-center gap-1 cursor-pointer select-none bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-lg text-slate-300 hover:border-amber-500/50">
+                        <input id="toggle-blind-mode" type="checkbox" onchange="App.toggleBlindMode()" class="accent-amber-500 w-3 h-3 rounded">
+                        <span>🙈 Mù phím ảo</span>
+                    </label>
+                    <label title="Tắt tự động dịch QWERTY của web — bắt buộc bật bộ gõ Korean (한글) trên Windows/Mac" class="inline-flex items-center gap-1 cursor-pointer select-none bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-lg text-slate-300 hover:border-emerald-500/50">
+                        <input id="toggle-strict-ime" type="checkbox" onchange="App.toggleStrictImeMode()" class="accent-emerald-500 w-3 h-3 rounded">
+                        <span>🇰🇷 Ép IME thật</span>
+                    </label>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -230,8 +253,22 @@
             <div id="weak-chars-bar" class="hidden mb-2 bg-slate-950/75 border border-slate-800 rounded-xl px-2.5 py-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
             </div>
 
+            <!-- Sàn đấu Giả Lập Săn Boss Bất Ngờ (chỉ hiện ở chế độ ambush) -->
+            <div id="ambush-arena-wrap" class="hidden mb-2 bg-fuchsia-950/35 border border-fuchsia-500/40 rounded-xl p-3 text-center">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-2">
+                    <span class="font-extrabold text-fuchsia-200">🚨 GIẢ LẬP BỊ QUÉT CAPTCHA ĐỘT NGỘT (1 MẠNG • 13s • ENTER ĐỂ NỘP)</span>
+                    <span id="ambush-session-stats" class="text-[11px] font-mono text-fuchsia-300">Sống sót: 0 • Tạch: 0</span>
+                </div>
+                <div id="ambush-wait-box" class="py-2 flex flex-col items-center gap-2">
+                    <p id="ambush-status-text" class="text-xs text-slate-300">Thả tay khỏi hàng phím chữ (như đang đánh Boss). Bấm nút bên dưới rồi chờ còi báo động nổ ngẫu nhiên sau 3–10 giây!</p>
+                    <button type="button" id="btn-start-ambush" onclick="App.startAmbushRound()" class="px-4 py-2 rounded-xl bg-fuchsia-500 hover:bg-fuchsia-400 text-slate-950 font-extrabold text-xs shadow-lg shadow-fuchsia-500/25 transition-colors">
+                        ⚔️ Bắt đầu đi map (Chờ nổ Captcha)
+                    </button>
+                </div>
+            </div>
+
             <!-- Khung hiển thị ảnh Captcha (giả lập pop-up tím/xanh mờ giống game) -->
-            <div class="relative rounded-xl sm:rounded-2xl overflow-hidden border border-indigo-400/30 bg-indigo-950/60 p-2 sm:p-3 flex flex-col items-center justify-center shadow-inner">
+            <div id="captcha-stage-box" class="relative rounded-xl sm:rounded-2xl overflow-hidden border border-indigo-400/30 bg-indigo-950/60 p-2 sm:p-3 flex flex-col items-center justify-center shadow-inner">
                 <p class="hidden sm:block text-[11px] font-semibold text-indigo-100/90 text-center mb-1.5 drop-shadow">
                     The Korean text inside the image below — Enter it exactly as you see it
                 </p>
@@ -245,6 +282,15 @@
                     <div id="feedback-title" class="text-lg sm:text-2xl font-extrabold tracking-wide">✔ CHÍNH XÁC!</div>
                     <div id="feedback-sub" class="text-xs sm:text-sm text-slate-300 mt-1 font-mono"></div>
                 </div>
+            </div>
+
+            <!-- Cảnh báo khi bật Ép IME thật mà gõ nhầm tiếng Anh/Unikey -->
+            <div id="ime-warning-banner" class="hidden mt-2 bg-rose-950/75 border border-rose-500/60 rounded-xl px-3 py-1.5 text-center text-xs font-bold text-rose-200 animate-shake">
+                ⚠️ Đang để Tiếng Anh hoặc Unikey! Bấm <b>Alt phải</b> (hoặc <b>Win + Space</b>) chuyển sang <b>Korean (한글)</b> rồi gõ lại!
+            </div>
+
+            <!-- HLV Chỉ Lỗi Nét Jamo theo thời gian thực -->
+            <div id="error-coach-banner" class="hidden mt-2 bg-amber-950/50 border border-amber-500/40 rounded-xl px-3 py-1.5 text-center text-xs text-amber-200">
             </div>
 
             <!-- Thanh phân tách nét (Jamo Breakdown) -->
@@ -281,6 +327,10 @@
                 </div>
             </div>
         </section>
+
+        <div id="blind-kb-notice" class="hidden bg-slate-900/70 border border-amber-500/30 rounded-xl px-3 py-2 text-center text-[11px] text-amber-200/90">
+            🙈 <b>Đang ẩn bàn phím ảo (Chế độ Mù)</b> — gõ hoàn toàn bằng trí nhớ phím để rèn phản xạ thật như trong game!
+        </div>
 
         <!-- Bàn phím ảo 2-Set Hangul (Tối ưu chạm bằng 2 ngón cái trên điện thoại) -->
         <section id="virtual-keyboard-section" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-1.5 sm:p-3 shadow-xl">
@@ -524,6 +574,11 @@
         import { HangulEngine } from './js/hangul-engine.js';
         import { StorageService } from './js/storage.js';
         import {
+            diagnoseMistakeDiff,
+            buildTargetedDrillTarget,
+            DEFAULT_TEAM_CONFUSION_PAIRS
+        } from './js/drills.js';
+        import {
             getTodayKey,
             calcAccuracy,
             recordWeakness,
@@ -677,6 +732,11 @@
                 wrong: () => {
                     playTone(210, 0.12, 'sawtooth', 0.06, 0);
                     playTone(165, 0.16, 'sawtooth', 0.06, 0.09);
+                },
+                alarm: () => {
+                    playTone(880, 0.11, 'square', 0.09, 0);
+                    playTone(660, 0.11, 'square', 0.09, 0.12);
+                    playTone(987, 0.15, 'square', 0.10, 0.24);
                 }
             };
         })();
@@ -1156,9 +1216,16 @@
                 timeoutCount: 0,
                 dailyStats: {},
                 weakChars: {},
+                confusionPairs: [],
                 bestTestLabel: '',
                 showKeyboard: true,
+                blindMode: false,
+                strictImeMode: false,
                 focusWeakChars: true,
+                ambushWaitTimerId: null,
+                ambushPhase: 'idle',
+                firstKeyLatencyMs: null,
+                ambushStats: { survived: 0, failed: 0, totalReactMs: 0 },
                 questionStartTime: 0,
                 isTransitioning: false,
                 isComposing: false,
@@ -1177,9 +1244,24 @@
                 allowNativeMobileKb: false
             };
 
+            const SPECIAL_MODE_CFG = {
+                drill: { mode: 'drill', shortName: 'Trị Điểm Yếu', charLength: 6, timeLimitSec: 18, minDifficulty: 'hard', allowHints: false, alwaysUnlocked: true },
+                ambush: { mode: 'ambush', shortName: 'Săn Boss', charLength: 6, timeLimitSec: 13, minDifficulty: 'hard', allowHints: false, alwaysUnlocked: true }
+            };
+
             const dom = {
                 input: document.getElementById('captcha-input'),
                 breakdown: document.getElementById('jamo-breakdown'),
+                toggleBlindMode: document.getElementById('toggle-blind-mode'),
+                toggleStrictIme: document.getElementById('toggle-strict-ime'),
+                blindKbNotice: document.getElementById('blind-kb-notice'),
+                imeWarningBanner: document.getElementById('ime-warning-banner'),
+                errorCoachBanner: document.getElementById('error-coach-banner'),
+                ambushArenaWrap: document.getElementById('ambush-arena-wrap'),
+                ambushStatusText: document.getElementById('ambush-status-text'),
+                ambushSessionStats: document.getElementById('ambush-session-stats'),
+                btnStartAmbush: document.getElementById('btn-start-ambush'),
+                captchaStageBox: document.getElementById('captcha-stage-box'),
                 toggleHints: document.getElementById('toggle-hints'),
                 toggleWeakFocus: document.getElementById('toggle-weak-focus'),
                 weakFocusWrap: document.getElementById('weak-focus-wrap'),
@@ -1261,6 +1343,8 @@
                 StorageService.savePrefs({
                     soundEnabled: SoundFX.isEnabled(),
                     showKeyboard: state.showKeyboard,
+                    blindMode: state.blindMode,
+                    strictImeMode: state.strictImeMode,
                     difficulty: dom.difficulty.value,
                     length: dom.lengthSelect.value,
                     focusWeakChars: state.focusWeakChars
@@ -1293,10 +1377,12 @@
             }
 
             function getCurrentLevelNum() {
+                if (SPECIAL_MODE_CFG[state.mode]) return 0;
                 return MODE_TO_LEVEL[state.mode] || 1;
             }
 
             function getCurrentLevelCfg() {
+                if (SPECIAL_MODE_CFG[state.mode]) return SPECIAL_MODE_CFG[state.mode];
                 const lvl = getCurrentLevelNum();
                 return state.levelConfig.levels[lvl] || DEFAULT_LEVEL_CONFIG.levels[lvl];
             }
@@ -1357,6 +1443,21 @@
                                     : 'py-1.5 px-1 rounded-lg font-medium text-center truncate transition-all text-slate-300');
                     }
                 });
+
+                const drillBtn = document.getElementById('btn-mode-drill');
+                if (drillBtn) {
+                    const active = state.mode === 'drill';
+                    drillBtn.className = active
+                        ? 'px-2.5 py-1 rounded-lg border border-cyan-400 bg-cyan-400 text-slate-950 text-[11px] font-extrabold transition-all'
+                        : 'px-2.5 py-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-bold text-cyan-300 transition-all';
+                }
+                const ambushBtn = document.getElementById('btn-mode-ambush');
+                if (ambushBtn) {
+                    const active = state.mode === 'ambush';
+                    ambushBtn.className = active
+                        ? 'px-2.5 py-1 rounded-lg border border-fuchsia-400 bg-fuchsia-400 text-slate-950 text-[11px] font-extrabold transition-all'
+                        : 'px-2.5 py-1 rounded-lg border border-fuchsia-500/35 bg-fuchsia-500/10 hover:bg-fuchsia-500/20 text-[11px] font-bold text-fuchsia-300 transition-all';
+                }
             }
 
             function updateLevelProgressUI() {
@@ -1367,6 +1468,25 @@
                     return;
                 }
                 dom.levelProgressWrap.classList.remove('hidden');
+                if (state.mode === 'drill') {
+                    const topPairs = (state.confusionPairs && state.confusionPairs.length > 0 ? state.confusionPairs : DEFAULT_TEAM_CONFUSION_PAIRS)
+                        .slice(0, 4)
+                        .map((p) => `${p.expected}↔${p.actual}`)
+                        .join(', ');
+                    dom.levelProgressLabel.textContent = `🎯 Trị Điểm Yếu: xoáy thẳng vào cặp chữ dễ nhìn nhầm`;
+                    dom.levelProgressMeta.textContent = `Mục tiêu: ${topPairs}`;
+                    dom.levelProgressBar.style.width = '100%';
+                    return;
+                }
+                if (state.mode === 'ambush') {
+                    const avgReact = state.ambushStats.survived > 0
+                        ? ` • Phản xạ TB: ${(state.ambushStats.totalReactMs / state.ambushStats.survived / 1000).toFixed(2)}s`
+                        : '';
+                    dom.levelProgressLabel.textContent = `🚨 Săn Boss Bất Ngờ: 1 mạng duy nhất • Enter để nộp • 13s`;
+                    dom.levelProgressMeta.textContent = `Sống sót ${state.ambushStats.survived} • Tạch ${state.ambushStats.failed}${avgReact}`;
+                    dom.levelProgressBar.style.width = '100%';
+                    return;
+                }
                 const prog = state.levelProgress[lvl] || { solved: 0, accuracyPct: 100, passed: false };
                 if (lvl === 5) {
                     const avgText = prog.avgSec > 0 ? ` • TB ${prog.avgSec}s` : '';
@@ -1475,9 +1595,15 @@
                 dom.soundIcon.textContent = SoundFX.isEnabled() ? '🔊' : '🔇';
                 dom.playerNameLabel.textContent = state.playerName || 'Chưa nhập tên';
 
-                dom.kbSection.classList.toggle('hidden', !state.showKeyboard);
-                dom.btnToggleKb.classList.toggle('border-amber-500/60', state.showKeyboard);
-                dom.btnToggleKb.classList.toggle('text-amber-300', state.showKeyboard);
+                const hideKb = !state.showKeyboard || state.blindMode;
+                dom.kbSection.classList.toggle('hidden', hideKb);
+                if (dom.blindKbNotice) {
+                    dom.blindKbNotice.classList.toggle('hidden', !state.blindMode);
+                }
+                if (dom.toggleBlindMode) dom.toggleBlindMode.checked = state.blindMode;
+                if (dom.toggleStrictIme) dom.toggleStrictIme.checked = state.strictImeMode;
+                dom.btnToggleKb.classList.toggle('border-amber-500/60', !hideKb);
+                dom.btnToggleKb.classList.toggle('text-amber-300', !hideKb);
                 renderWeakCharsBar();
             }
 
@@ -1495,6 +1621,7 @@
                 state.timeoutCount = profile.timeoutCount || 0;
                 state.dailyStats = profile.dailyStats || {};
                 state.weakChars = profile.weakChars || {};
+                state.confusionPairs = Array.isArray(profile.confusionPairs) ? profile.confusionPairs : [];
                 state.bestTestLabel = profile.bestTestLabel || '';
             }
 
@@ -1600,6 +1727,8 @@
                 if (mode === 'survival') return 'Sinh tồn';
                 if (mode === 'test') return 'Thi Test';
                 if (mode === 'master') return 'Lv.5 Siêu khó';
+                if (mode === 'drill') return 'Trị điểm yếu';
+                if (mode === 'ambush') return 'Săn Boss';
                 return 'Phản xạ';
             }
 
@@ -1852,11 +1981,16 @@
                             </label>
                         </div>
                         ${rows}
-                        <div class="flex items-center justify-end gap-2 pt-1">
-                            <span id="cfg-save-status" class="text-xs text-emerald-400 font-semibold"></span>
-                            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition-colors">
-                                💾 Lưu cài đặt toàn team
+                        <div class="flex items-center justify-between flex-wrap gap-2 pt-1">
+                            <button type="button" onclick="App.applyStrictCombatPreset()" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-bold text-xs transition-colors">
+                                🛡️ Nạp chuẩn In-Game nghiêm ngặt (Lv.1-4 90% • Lv.4 15s Ác Mộng)
                             </button>
+                            <div class="flex items-center gap-2">
+                                <span id="cfg-save-status" class="text-xs text-emerald-400 font-semibold"></span>
+                                <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition-colors">
+                                    💾 Lưu cài đặt toàn team
+                                </button>
+                            </div>
                         </div>
                     </form>
 
@@ -1870,6 +2004,26 @@
                         </button>
                     </div>
                 `;
+            }
+
+            function applyStrictCombatPreset() {
+                const preset = {
+                    1: { sec: 6, acc: 90, diff: 'hard' },
+                    2: { sec: 15, acc: 90, diff: 'medium' },
+                    3: { sec: 25, acc: 90, diff: 'hard' },
+                    4: { sec: 15, acc: 90, diff: 'hard' },
+                    5: { sec: 15, acc: 90, diff: 'extreme' }
+                };
+                for (const [lvl, vals] of Object.entries(preset)) {
+                    const s = document.getElementById(`cfg-sec-${lvl}`);
+                    const a = document.getElementById(`cfg-acc-${lvl}`);
+                    const d = document.getElementById(`cfg-diff-${lvl}`);
+                    if (s) s.value = vals.sec;
+                    if (a) a.value = vals.acc;
+                    if (d) d.value = vals.diff;
+                }
+                const st = document.getElementById('cfg-save-status');
+                if (st) st.textContent = 'Đã nạp mẫu — bấm "Lưu cài đặt toàn team" để áp dụng!';
             }
 
             async function saveAdminSettings(event) {
@@ -2480,6 +2634,16 @@
                     return arr.join('');
                 };
 
+                if (state.mode === 'drill') {
+                    return buildTargetedDrillTarget({
+                        length: len,
+                        confusionPairs: state.confusionPairs,
+                        weakChars: state.weakChars,
+                        fallbackPool: CONFIG.SYLLABLES,
+                        recentTargets: state.recentTargets
+                    });
+                }
+
                 if (len === 1) {
                     if (state.focusWeakChars && Math.random() < 0.6) {
                         return pickWeightedChar(state.weakChars, CONFIG.TRICKY_SINGLE);
@@ -2548,6 +2712,79 @@
                 return rememberTarget(candidate);
             }
 
+            function clearErrorCoach() {
+                if (dom.errorCoachBanner) {
+                    dom.errorCoachBanner.classList.add('hidden');
+                    dom.errorCoachBanner.textContent = '';
+                }
+                if (dom.imeWarningBanner) {
+                    dom.imeWarningBanner.classList.add('hidden');
+                }
+            }
+
+            function showErrorCoach(targetStr, typedStr) {
+                if (!dom.errorCoachBanner) return '';
+                const tip = diagnoseMistakeDiff(targetStr, typedStr);
+                if (tip) {
+                    dom.errorCoachBanner.innerHTML = `💡 <b>Phân tích lỗi:</b> ${escapeHtml(tip)}`;
+                    dom.errorCoachBanner.classList.remove('hidden');
+                }
+                return tip;
+            }
+
+            function cancelAmbushWait() {
+                if (state.ambushWaitTimerId) {
+                    clearTimeout(state.ambushWaitTimerId);
+                    state.ambushWaitTimerId = null;
+                }
+                state.ambushPhase = 'idle';
+            }
+
+            function updateAmbushUI() {
+                const isAmbush = state.mode === 'ambush';
+                if (dom.ambushArenaWrap) dom.ambushArenaWrap.classList.toggle('hidden', !isAmbush);
+                if (!isAmbush) {
+                    if (dom.captchaStageBox) dom.captchaStageBox.classList.remove('hidden');
+                    return;
+                }
+                const avgReact = state.ambushStats.survived > 0
+                    ? ` • Phản xạ TB: ${(state.ambushStats.totalReactMs / state.ambushStats.survived / 1000).toFixed(2)}s`
+                    : '';
+                if (dom.ambushSessionStats) {
+                    dom.ambushSessionStats.textContent = `Sống sót: ${state.ambushStats.survived} • Tạch: ${state.ambushStats.failed}${avgReact}`;
+                }
+                const showStage = state.ambushPhase === 'active';
+                if (dom.captchaStageBox) dom.captchaStageBox.classList.toggle('hidden', !showStage);
+                if (dom.btnStartAmbush) {
+                    dom.btnStartAmbush.classList.toggle('hidden', state.ambushPhase !== 'idle');
+                }
+            }
+
+            function startAmbushRound() {
+                cancelAmbushWait();
+                stopSurvivalTimer();
+                clearErrorCoach();
+                dom.input.value = '';
+                state.jamoBuffer = [];
+                state.firstKeyLatencyMs = null;
+                state.ambushPhase = 'waiting';
+                if (dom.ambushStatusText) {
+                    dom.ambushStatusText.innerHTML = '<span class="text-amber-300 font-bold animate-pulse">⚔️ Đang đi map đánh Boss... Thả tay khỏi phím chữ, chờ còi nổ bất ngờ (3–9s)!</span>';
+                }
+                dom.input.blur();
+                updateAmbushUI();
+
+                const delayMs = Math.round(3000 + Math.random() * 6000);
+                state.ambushWaitTimerId = setTimeout(() => {
+                    state.ambushWaitTimerId = null;
+                    if (state.mode !== 'ambush' || state.isModalOpen) return;
+                    state.ambushPhase = 'active';
+                    SoundFX.alarm();
+                    updateAmbushUI();
+                    generateNewCaptcha();
+                }, delayMs);
+            }
+
             function generateNewCaptcha() {
                 stopSurvivalTimer();
                 state.pausedRemainingMs = 0;
@@ -2555,8 +2792,20 @@
                 state.isTransitioning = false;
                 state.isComposing = false;
                 state.jamoBuffer = [];
+                state.firstKeyLatencyMs = null;
                 dom.input.value = '';
                 dom.feedbackOverlay.classList.add('hidden');
+
+                if (state.mode === 'ambush' && state.ambushPhase !== 'active') {
+                    state.target = '';
+                    updateAmbushUI();
+                    dom.survivalBar.style.width = '100%';
+                    dom.survivalTimeText.textContent = '13.0s';
+                    if (dom.ambushStatusText) {
+                        dom.ambushStatusText.textContent = 'Thả tay khỏi hàng phím chữ (như đang đánh Boss). Bấm nút bên dưới rồi chờ còi báo động nổ ngẫu nhiên sau 3–9 giây!';
+                    }
+                    return;
+                }
 
                 state.target = pickRandomTarget();
                 state.targetJamos = HangulEngine.decomposeString(state.target);
@@ -2571,19 +2820,19 @@
                 updateHints();
                 updateTestProgressUI();
                 updateLevelProgressUI();
+                updateAmbushUI();
 
                 if (!state.isModalOpen) {
                     startSurvivalTimer();
                     if (!isMobileViewport()) dom.input.focus();
                 } else {
-                    const cfg = getCurrentLevelCfg();
                     dom.survivalBar.style.width = '100%';
                     dom.survivalTimeText.textContent = `${Number(cfg.timeLimitSec || 15).toFixed(1)}s`;
                 }
             }
 
             function updateHints() {
-                const showHints = dom.toggleHints.checked && state.mode !== 'survival' && state.mode !== 'test' && state.mode !== 'master';
+                const showHints = dom.toggleHints.checked && !['survival', 'test', 'master', 'drill', 'ambush'].includes(state.mode);
                 const typedJamos = HangulEngine.decomposeString(dom.input.value.trim());
 
                 let matchLen = 0;
@@ -2651,6 +2900,14 @@
                     state.testSession.currentIndex += 1;
                 }
 
+                clearErrorCoach();
+                if (state.mode === 'ambush') {
+                    const reactMs = state.firstKeyLatencyMs || elapsed;
+                    state.ambushStats.survived += 1;
+                    state.ambushStats.totalReactMs += reactMs;
+                    state.ambushPhase = 'idle';
+                }
+
                 SoundFX.correct();
                 updateStatsUI();
                 logAttemptToDb({
@@ -2658,6 +2915,17 @@
                     typedInput: state.target,
                     elapsedMs: elapsed
                 });
+
+                if (state.mode === 'ambush') {
+                    const reactSec = ((state.firstKeyLatencyMs || elapsed) / 1000).toFixed(2);
+                    const totalSec = (elapsed / 1000).toFixed(2);
+                    showOverlay('🛡️ QUA ẢI SĂN BOSS!', `Phản xạ đặt tay: ${reactSec}s • Tổng: ${totalSec}s`, 'text-emerald-400', 1400);
+                    setTimeout(() => {
+                        generateNewCaptcha();
+                    }, 1450);
+                    return;
+                }
+
                 showOverlay('✔ CHÍNH XÁC!', `${(elapsed / 1000).toFixed(2)}s`, 'text-emerald-400', CONFIG.NEXT_QUESTION_DELAY_MS);
 
                 setTimeout(() => {
@@ -2678,6 +2946,7 @@
                     isError: true,
                     elapsedMs: elapsed
                 });
+                const coachTip = showErrorCoach(state.target, typed);
                 updateStatsUI();
                 logAttemptToDb({
                     isCorrect: false,
@@ -2689,6 +2958,18 @@
                 dom.windowEl.classList.remove('animate-shake');
                 void dom.windowEl.offsetWidth;
                 dom.windowEl.classList.add('animate-shake');
+
+                // Ở Săn Boss 1 mạng: gõ sai + Enter là TẠCH ngay giống game
+                if (state.mode === 'ambush') {
+                    state.isTransitioning = true;
+                    stopSurvivalTimer();
+                    state.ambushStats.failed += 1;
+                    state.ambushPhase = 'idle';
+                    showOverlay('💥 TẠCH SĂN BOSS!', `Đáp án: ${state.target}${coachTip ? ` • ${coachTip}` : ''}`, 'text-rose-400', 1800);
+                    setTimeout(() => {
+                        generateNewCaptcha();
+                    }, 1850);
+                }
             }
 
             function resumeFromIdleOverlay() {
@@ -2730,6 +3011,17 @@
                     elapsedMs: limitMs
                 });
                 SoundFX.wrong();
+                const coachTip = showErrorCoach(state.target, typed);
+
+                if (state.mode === 'ambush') {
+                    state.ambushStats.failed += 1;
+                    state.ambushPhase = 'idle';
+                    showOverlay('💀 HẾT GIỜ SĂN BOSS!', `Đáp án: ${state.target}${coachTip ? ` • ${coachTip}` : ''}`, 'text-rose-400', 1800);
+                    setTimeout(() => {
+                        generateNewCaptcha();
+                    }, 1850);
+                    return;
+                }
 
                 // Nếu hết giờ liên tiếp 2 lần mà chưa gõ gì -> tạm dừng AFK để không bị chạy timeout hàng loạt làm tụt %
                 if (state.idleEmptyTimeouts >= 2 && state.mode !== 'test') {
@@ -2750,7 +3042,7 @@
             }
 
             function requiresManualEnterSubmit() {
-                return state.mode === 'test';
+                return state.mode === 'test' || state.mode === 'ambush';
             }
 
             function checkMatch(isManualSubmit = false) {
@@ -2802,9 +3094,12 @@
             }
 
             function setMode(mode) {
-                const targetLvl = MODE_TO_LEVEL[mode] || 1;
-                const targetCfg = state.levelConfig.levels[targetLvl] || DEFAULT_LEVEL_CONFIG.levels[targetLvl];
-                const isFreeBonusTarget = Boolean(targetCfg?.alwaysUnlocked || targetLvl === 5);
+                cancelAmbushWait();
+                clearErrorCoach();
+                const isSpecial = Boolean(SPECIAL_MODE_CFG[mode]);
+                const targetLvl = isSpecial ? 0 : (MODE_TO_LEVEL[mode] || 1);
+                const targetCfg = isSpecial ? SPECIAL_MODE_CFG[mode] : (state.levelConfig.levels[targetLvl] || DEFAULT_LEVEL_CONFIG.levels[targetLvl]);
+                const isFreeBonusTarget = Boolean(isSpecial || targetCfg?.alwaysUnlocked || targetLvl === 5);
                 if (!isFreeBonusTarget && state.levelConfig.lockProgression && targetLvl > state.currentLevel) {
                     const prevCfg = state.levelConfig.levels[targetLvl - 1];
                     SoundFX.wrong();
@@ -2967,9 +3262,41 @@
                 SoundFX.click();
             }
 
+            function toggleBlindMode() {
+                state.blindMode = Boolean(dom.toggleBlindMode?.checked);
+                persistPrefs();
+                updateStatsUI();
+                SoundFX.click();
+            }
+
+            function toggleStrictImeMode() {
+                state.strictImeMode = Boolean(dom.toggleStrictIme?.checked);
+                if (!state.strictImeMode && dom.imeWarningBanner) {
+                    dom.imeWarningBanner.classList.add('hidden');
+                }
+                persistPrefs();
+                updateStatsUI();
+                SoundFX.click();
+            }
+
+            function warnStrictIme() {
+                if (dom.imeWarningBanner) {
+                    dom.imeWarningBanner.classList.remove('hidden');
+                }
+                SoundFX.wrong();
+            }
+
+            function markFirstKeyReaction() {
+                if (state.firstKeyLatencyMs === null && state.questionStartTime > 0) {
+                    state.firstKeyLatencyMs = Math.max(50, performance.now() - state.questionStartTime);
+                }
+            }
+
             function bindEvents() {
                 dom.input.addEventListener('compositionstart', () => {
                     state.isComposing = true;
+                    markFirstKeyReaction();
+                    if (dom.imeWarningBanner) dom.imeWarningBanner.classList.add('hidden');
                 });
 
                 dom.input.addEventListener('compositionend', () => {
@@ -2998,6 +3325,11 @@
                     const isImeActive = state.isComposing || e.isComposing || e.keyCode === 229;
                     if (!isImeActive && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
                         e.preventDefault();
+                        if (state.strictImeMode) {
+                            warnStrictIme();
+                            return;
+                        }
+                        markFirstKeyReaction();
                         handleDirectKey(e.key);
                         return;
                     }
@@ -3016,6 +3348,11 @@
                     }
                     if (!state.isComposing && e.inputType === 'insertText' && e.data && /^[a-zA-Z]+$/.test(e.data)) {
                         e.preventDefault();
+                        if (state.strictImeMode) {
+                            warnStrictIme();
+                            return;
+                        }
+                        markFirstKeyReaction();
                         for (const ch of e.data) {
                             handleDirectKey(ch);
                         }
@@ -3024,15 +3361,22 @@
 
                 // Hỗ trợ dán, IME hệ thống, và tự dọn ký tự Latin lọt vào (ví dụ khi quên tắt Unikey)
                 dom.input.addEventListener('input', () => {
+                    markFirstKeyReaction();
                     if (state.isComposing) {
                         updateHints();
                         return;
                     }
                     const raw = dom.input.value;
                     if (/[a-zA-Z]/.test(raw)) {
+                        if (state.strictImeMode) {
+                            dom.input.value = raw.replace(/[a-zA-Z]/g, '');
+                            warnStrictIme();
+                            return;
+                        }
                         state.jamoBuffer = HangulEngine.normalizeInputToJamos(raw);
                         dom.input.value = HangulEngine.assembleJamos(state.jamoBuffer);
                     } else {
+                        if (dom.imeWarningBanner) dom.imeWarningBanner.classList.add('hidden');
                         state.jamoBuffer = HangulEngine.decomposeString(raw);
                     }
                     updateHints();
@@ -3074,6 +3418,8 @@
                 const prefs = StorageService.loadPrefs();
                 SoundFX.setEnabled(prefs.soundEnabled !== false);
                 state.showKeyboard = prefs.showKeyboard !== false;
+                state.blindMode = Boolean(prefs.blindMode);
+                state.strictImeMode = Boolean(prefs.strictImeMode);
                 state.focusWeakChars = prefs.focusWeakChars !== false;
                 dom.toggleWeakFocus.checked = state.focusWeakChars;
                 if (prefs.difficulty) dom.difficulty.value = prefs.difficulty;
@@ -3124,6 +3470,10 @@
                 clearInput,
                 toggleSound,
                 toggleKeyboard,
+                toggleBlindMode,
+                toggleStrictImeMode,
+                startAmbushRound,
+                applyStrictCombatPreset,
                 toggleNativeMobileKeyboard,
                 openNameModal,
                 closeNameModal,

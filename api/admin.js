@@ -130,7 +130,7 @@ export default async function handler(req, res) {
         const levelConfig = await getLevelConfig(db);
 
         // Tính trực tiếp thống kê chuẩn từ attempt_logs theo khoảng thời gian (loại bỏ outlier AFK > 60s)
-        const [playersRes, rangeAggRes, todayCountsRes, playerWeakRes, passedTestsRes, allAttemptsRes] = await Promise.all([
+        const [playersRes, rangeAggRes, todayCountsRes, playerWeakRes, playerPairsRes, passedTestsRes, allTestsRes, allAttemptsRes] = await Promise.all([
             db.execute('SELECT * FROM players ORDER BY completed_at DESC, current_level DESC, solved DESC'),
             db.execute({
                 sql: `SELECT
@@ -160,10 +160,23 @@ export default async function handler(req, res) {
                 args: [sinceTs]
             }),
             db.execute({
+                sql: `SELECT player_id, expected_char, actual_char, COUNT(*) AS cnt
+                      FROM char_mistakes
+                      WHERE created_at >= ? AND actual_char != ''
+                      GROUP BY player_id, expected_char, actual_char
+                      ORDER BY player_id, cnt DESC`,
+                args: [sinceTs]
+            }),
+            db.execute({
                 sql: `SELECT player_id, COUNT(*) AS pass_cnt
                       FROM test_sessions
                       WHERE is_pass = 1
                       GROUP BY player_id`
+            }),
+            db.execute({
+                sql: `SELECT player_id, is_pass
+                      FROM test_sessions
+                      ORDER BY created_at DESC, id DESC`
             }),
             db.execute({
                 sql: `SELECT player_id, mode, difficulty, is_correct, elapsed_ms
@@ -210,9 +223,70 @@ export default async function handler(req, res) {
             }
         }
 
+        const pairsMap = new Map();
+        for (const row of playerPairsRes.rows) {
+            const pid = String(row.player_id);
+            const list = pairsMap.get(pid) || [];
+            if (list.length < 3) {
+                list.push({
+                    expected: String(row.expected_char),
+                    actual: String(row.actual_char),
+                    count: Number(row.cnt || 0)
+                });
+                pairsMap.set(pid, list);
+            }
+        }
+
         const passedSet = new Set(
             passedTestsRes.rows.filter((r) => Number(r.pass_cnt || 0) > 0).map((r) => String(r.player_id))
         );
+
+        const recentTestsMap = new Map();
+        for (const r of allTestsRes.rows) {
+            const pid = String(r.player_id);
+            const st = recentTestsMap.get(pid) || { passCount: 0, total: 0 };
+            if (st.total < 5) {
+                st.total += 1;
+                if (Number(r.is_pass) === 1) st.passCount += 1;
+                recentTestsMap.set(pid, st);
+            }
+        }
+
+        const summarizeLevelAttempts = (attempts, targetCfg) => {
+            let solved = 0;
+            let errors = 0;
+            let sumMs = 0;
+            let cntMs = 0;
+            let recentTotal = 0;
+            let recentSolved = 0;
+            for (const a of attempts) {
+                if (String(a.mode) !== targetCfg.mode) continue;
+                if (!isDifficultyQualifying(String(a.difficulty || 'medium'), targetCfg.minDifficulty || 'easy')) continue;
+                const ok = Number(a.is_correct) === 1;
+                const ms = Number(a.elapsed_ms || 0);
+                if (ok) {
+                    solved += 1;
+                    if (ms <= 60000) {
+                        sumMs += ms;
+                        cntMs += 1;
+                    }
+                } else {
+                    errors += 1;
+                }
+                if (recentTotal < 30) {
+                    recentTotal += 1;
+                    if (ok) recentSolved += 1;
+                }
+            }
+            return {
+                solved,
+                errors,
+                requiredSolved: targetCfg.requiredSolved,
+                accuracyPct: recentTotal > 0 ? Number(((recentSolved / recentTotal) * 100).toFixed(1)) : 100,
+                windowSize: recentTotal,
+                avgSec: cntMs > 0 ? Number((sumMs / cntMs / 1000).toFixed(2)) : 0
+            };
+        };
 
         const teamRecords = playersRes.rows.map((p) => {
             const pid = String(p.id);
@@ -222,43 +296,15 @@ export default async function handler(req, res) {
             const completed = Number(p.completed_at || 0) > 0 || passedSet.has(pid);
             const curLevel = Number(p.current_level || 1);
             const lvlCfg = levelConfig.levels[curLevel] || levelConfig.levels[1];
+            const lvl4Cfg = levelConfig.levels[4] || levelConfig.levels[1];
             const pAttempts = attemptsByPlayer.get(pid) || [];
-
-            let lvlSolved = 0;
-            let lvlErrors = 0;
-            let lvlSumMs = 0;
-            let lvlCntMs = 0;
-            let recentTotal = 0;
-            let recentSolved = 0;
-            for (const a of pAttempts) {
-                if (String(a.mode) !== lvlCfg.mode) continue;
-                if (!isDifficultyQualifying(String(a.difficulty || 'medium'), lvlCfg.minDifficulty || 'easy')) continue;
-                const ok = Number(a.is_correct) === 1;
-                const ms = Number(a.elapsed_ms || 0);
-                if (ok) {
-                    lvlSolved += 1;
-                    if (ms <= 60000) {
-                        lvlSumMs += ms;
-                        lvlCntMs += 1;
-                    }
-                } else {
-                    lvlErrors += 1;
-                }
-                if (recentTotal < 30) {
-                    recentTotal += 1;
-                    if (ok) recentSolved += 1;
-                }
-            }
 
             const currentLevelStats = {
                 level: curLevel,
-                solved: lvlSolved,
-                errors: lvlErrors,
-                requiredSolved: lvlCfg.requiredSolved,
-                accuracyPct: recentTotal > 0 ? Number(((recentSolved / recentTotal) * 100).toFixed(1)) : 100,
-                windowSize: recentTotal,
-                avgSec: lvlCntMs > 0 ? Number((lvlSumMs / lvlCntMs / 1000).toFixed(2)) : 0
+                ...summarizeLevelAttempts(pAttempts, lvlCfg)
             };
+            const lv4Stats = curLevel === 4 ? currentLevelStats : summarizeLevelAttempts(pAttempts, lvl4Cfg);
+            const rt = recentTestsMap.get(pid) || { passCount: 0, total: 0 };
 
             return {
                 id: pid,
@@ -266,6 +312,9 @@ export default async function handler(req, res) {
                 name: p.name,
                 currentLevel: curLevel,
                 currentLevelStats,
+                lv4Stats,
+                recentTestPassCount: rt.passCount,
+                recentTestTotal: rt.total,
                 completed,
                 completedAt: Number(p.completed_at || 0),
                 solved: rStats.solved,
@@ -277,6 +326,7 @@ export default async function handler(req, res) {
                 todaySolved: todayMap.get(pid) || 0,
                 todayKey,
                 topWeakChars: weakMap.get(pid) || [],
+                topConfusionPairs: pairsMap.get(pid) || [],
                 bestTestLabel: p.best_test_label || '',
                 lastMode: p.last_mode,
                 lastDifficulty: p.last_difficulty,

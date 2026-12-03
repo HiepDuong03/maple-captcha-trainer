@@ -1,7 +1,7 @@
 import { getDb } from '../lib/db.js';
 import { extractCharMistakes, getDayKey } from '../lib/mistakes.js';
 import { normalizeNameKey } from '../lib/auth.js';
-import { getLevelConfig, computePlayerLevelProgress, MODE_TO_LEVEL } from '../lib/levels.js';
+import { getLevelConfig, computePlayerLevelProgress, MODE_TO_LEVEL, SPECIAL_MODES, isAlwaysUnlockedMode } from '../lib/levels.js';
 import { sendJson, readJsonBody } from '../lib/http.js';
 
 export default async function handler(req, res) {
@@ -28,12 +28,12 @@ export default async function handler(req, res) {
         const errorType = isCorrect ? '' : String(body.errorType || 'wrong');
         const typedInput = String(body.typedInput || '').trim().slice(0, 64);
         const mode = String(body.mode || 'practice');
-        const lvlNum = MODE_TO_LEVEL[mode] || 1;
+        const specialCfg = SPECIAL_MODES[mode] || null;
+        const lvlNum = specialCfg ? 0 : (MODE_TO_LEVEL[mode] || 1);
 
         // Chặn phía server nếu Level đang bị khóa (tránh tab cũ chưa F5 gửi nhầm bài lên Level cao hơn)
-        // Riêng Level 5 (luyện tập siêu khó) luôn được miễn khóa để mọi người đều có thể vào luyện
-        const targetLvlCfg = levelConfig.levels[lvlNum];
-        if (levelConfig.lockProgression && lvlNum > 1 && !targetLvlCfg?.alwaysUnlocked) {
+        // Riêng Level 5 và các chế độ bổ trợ (Trị Điểm Yếu, Săn Boss) luôn được miễn khóa để mọi người đều luyện được
+        if (levelConfig.lockProgression && lvlNum > 1 && !isAlwaysUnlockedMode(mode, levelConfig)) {
             const curRes = await db.execute({ sql: 'SELECT current_level FROM players WHERE id = ?', args: [playerId] });
             let allowedLevel = curRes.rows.length > 0 ? Number(curRes.rows[0].current_level || 1) : 1;
             if (lvlNum > allowedLevel && curRes.rows.length > 0) {
@@ -51,7 +51,7 @@ export default async function handler(req, res) {
                 return;
             }
         }
-        const maxAllowedMs = (levelConfig.levels[lvlNum]?.timeLimitSec || 35) * 1000;
+        const maxAllowedMs = (specialCfg?.timeLimitSec || levelConfig.levels[lvlNum]?.timeLimitSec || 35) * 1000;
         // Chặn thời gian AFK: không bao giờ ghi nhận elapsedMs vượt quá thời gian giới hạn của Level
         const rawElapsedMs = Math.max(100, Math.round(Number(body.elapsedMs || 0)));
         const elapsedMs = Math.min(rawElapsedMs, maxAllowedMs);

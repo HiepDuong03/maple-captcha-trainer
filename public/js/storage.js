@@ -63,7 +63,9 @@ export const StorageService = (() => {
             showKeyboard: true,
             difficulty: 'medium',
             length: '6',
-            focusWeakChars: true
+            focusWeakChars: true,
+            blindMode: false,
+            strictImeMode: false
         });
     }
 
